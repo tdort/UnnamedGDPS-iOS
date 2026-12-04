@@ -12,6 +12,11 @@ on:
 permissions:
   contents: write
 
+# A new push cancels an older build that's still waiting for a Mac.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build .ipa
