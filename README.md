@@ -24,6 +24,7 @@ Two files are built:
 |---|---|
 | `UnnamedGDPS+SideStore.ipa` | **Most players.** Has SideStore built in, so the 7-day refresh and certificate setup happen inside the app. |
 | `UnnamedGDPS.ipa` | Players who already use SideStore or AltStore separately. |
+| `UnnamedGDPS.tipa` | Jailbroken phones or TrollStore (installs with TrollStore; games run with JIT, no certificate or 7-day refresh). |
 
 ## Branding
 
@@ -76,10 +77,13 @@ Add an `"ios"` list to each GD version that has an iOS build (newest first). The
 
 With a free Apple ID the app must be refreshed every 7 days. The +SideStore build can do this itself.
 
+**Jailbroken / TrollStore (iOS 15–25):** install `UnnamedGDPS.tipa` with TrollStore and skip the certificate step. The launcher detects the jailbreak (or TrollStore) and starts games with JIT. The header shows the mode in use, for example "Jailbreak JIT". From iOS 26 on, LiveContainer only supports JIT-less mode, so do the certificate setup there.
+
 ## Known limitations
 
 - It uses LiveContainer's internal app ID and `livecontainer://` link scheme, since the engine depends on them. So it **replaces the real LiveContainer app** if a player has it installed. Each LiveContainer keeps its own games, so nothing breaks, but you can't have both at once.
-- Only JIT-less mode is wired up in the launcher (GD doesn't need JIT). LiveContainer's own settings, including JIT and multitasking, are still under the gear icon.
+- Supported launch modes: JIT-less (certificate), Jailbreak JIT and TrollStore JIT, all detected automatically. External JIT enablers (StikDebug, SideJITServer…) aren't wired into this screen.
+- Game `.ipa` files must be **decrypted**. LiveContainer can't run encrypted App Store builds.
 - Geode isn't included yet.
 
 ## Updating the LiveContainer engine

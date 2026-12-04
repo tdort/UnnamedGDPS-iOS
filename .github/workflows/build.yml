@@ -53,6 +53,7 @@ jobs:
         run: |
           mv "$scheme.ipa" UnnamedGDPS.ipa
           mv "$scheme+SideStore.ipa" UnnamedGDPS+SideStore.ipa
+          cp UnnamedGDPS.ipa UnnamedGDPS.tipa   # same app; .tipa opens straight in TrollStore
 
       - name: Upload UnnamedGDPS.ipa
         uses: actions/upload-artifact@v7
@@ -66,6 +67,12 @@ jobs:
           name: UnnamedGDPS+SideStore.ipa
           path: UnnamedGDPS+SideStore.ipa
 
+      - name: Upload UnnamedGDPS.tipa
+        uses: actions/upload-artifact@v7
+        with:
+          name: UnnamedGDPS.tipa
+          path: UnnamedGDPS.tipa
+
       - name: Publish release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
@@ -73,3 +80,4 @@ jobs:
           files: |
             UnnamedGDPS.ipa
             UnnamedGDPS+SideStore.ipa
+            UnnamedGDPS.tipa

@@ -69,7 +69,8 @@ struct GDPSLauncherView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
                 Text(GDPSConfig.name).font(.system(size: 16, weight: .bold))
-                Text("v\(GDPSConfig.launcherVersion)").font(.system(size: 11)).foregroundColor(GDPSTheme.muted)
+                Text("v\(GDPSConfig.launcherVersion)" + (GDPSInstaller.runMode.map { " · \($0)" } ?? ""))
+                    .font(.system(size: 11)).foregroundColor(GDPSTheme.muted).lineLimit(1)
             }
             Spacer()
             iconButton("arrow.clockwise") { Task { await model.load() } }
@@ -105,7 +106,7 @@ struct GDPSLauncherView: View {
                 if let s = update.url, let url = URL(string: s) { openURL(url) }
             }
         }
-        if !GDPSInstaller.isSigningSetUp {
+        if !GDPSInstaller.canLaunch {
             banner(icon: "key.fill", color: GDPSTheme.warn, bg: Color(hex: 0x2A2410),
                    text: "One-time setup: import the signing certificate so games can run.",
                    button: "Set up") { router.showSettings = true }

@@ -24,8 +24,10 @@ final class GDPSAppModelDelegate: LCAppModelDelegate {
     static let shared = GDPSAppModelDelegate()
     func closeNavigationView() {}
     func changeAppVisibility(app: LCAppModel) {}
-    // GD doesn't need JIT. If a player turns JIT on in Advanced settings, LiveContainer's
-    // own JIT flow isn't available from this screen, so we just don't start it.
+    // Jailbreak/TrollStore JIT doesn't go through these: the game is launched normally and
+    // gets JIT from the jailbreak (or TrollStore) at startup. These are only called if a player
+    // forces "Launch with JIT" via an external enabler in Advanced settings, which isn't
+    // wired up on this screen.
     func jitLaunch(appName: String, classicMode: UInt) async {}
     func jitLaunch(withScript script: String, appName: String, classicMode: UInt) async {}
     func jitLaunch(withPID pid: Int, withScript script: String?, appName: String) async {}
@@ -49,6 +51,34 @@ enum GDPSInstaller {
 
     /// True once LiveContainer has a signing certificate (needed to run apps without JIT).
     static var isSigningSetUp: Bool { LCSharedUtils.certificatePassword() != nil }
+
+    /// Jailbroken phone: the jailbreak gives every process JIT. Same check LiveContainer's
+    /// bootstrap uses (LCBootstrap.m → checkJITEnabled), so if this is true the game starts with JIT.
+    static var hasJailbreakJIT: Bool { access("/usr/lib/systemhook.dylib", R_OK) == 0 }
+
+    /// Installed through TrollStore: LiveContainer asks TrollStore to enable JIT on launch.
+    static var isTrollStore: Bool {
+        FileManager.default.fileExists(atPath: (Bundle.main.bundlePath as NSString)
+            .deletingLastPathComponent + "/_TrollStore")
+    }
+
+    /// LiveContainer refuses JIT-only launches from iOS 26 on, so JIT only counts below that.
+    static var jitAllowedOnThisIOS: Bool {
+        if #available(iOS 26.0, *) { return false }
+        return true
+    }
+
+    /// Which way games will be started.
+    static var runMode: String? {
+        if isSigningSetUp { return hasJailbreakJIT ? "JIT-less + Jailbreak JIT" : "JIT-less" }
+        guard jitAllowedOnThisIOS else { return nil }
+        if hasJailbreakJIT { return "Jailbreak JIT" }
+        if isTrollStore { return "TrollStore JIT" }
+        return nil
+    }
+
+    /// Games can start: either signing is set up, or a jailbreak/TrollStore provides JIT.
+    static var canLaunch: Bool { runMode != nil }
 
     // MARK: - Install
 
@@ -157,8 +187,8 @@ enum GDPSInstaller {
         guard let model = appModel(folder: folder) else {
             throw GDPSError("This version isn't installed.")
         }
-        guard isSigningSetUp else {
-            throw GDPSError("One-time setup needed: open Settings (gear icon) and import the signing certificate from SideStore/AltStore.")
+        guard canLaunch else {
+            throw GDPSError("One-time setup needed: open Settings (gear icon) and import the signing certificate from SideStore/AltStore. (Jailbroken or TrollStore phones below iOS 26 don't need this.)")
         }
         model.delegate = GDPSAppModelDelegate.shared
         // LiveContainer restarts itself into the game.
