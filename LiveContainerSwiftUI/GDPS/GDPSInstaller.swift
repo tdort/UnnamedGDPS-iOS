@@ -1,0 +1,262 @@
+//
+//  GDPSInstaller.swift
+//  Downloads a GD .ipa, checks it, and "sideloads" it into LiveContainer's app list —
+//  the same steps LiveContainer's own installer does, but without its pop-ups.
+//
+
+import Foundation
+import CryptoKit
+
+struct GDPSError: LocalizedError {
+    let message: String
+    init(_ message: String) { self.message = message }
+    var errorDescription: String? { message }
+}
+
+enum GDPSInstallStage {
+    case downloading(received: Int64, total: Int64?, bytesPerSecond: Double)
+    case extracting(fraction: Double)
+    case signing(fraction: Double)
+}
+
+/// Lets an LCAppModel launch without LiveContainer's app list screen.
+final class GDPSAppModelDelegate: LCAppModelDelegate {
+    static let shared = GDPSAppModelDelegate()
+    func closeNavigationView() {}
+    func changeAppVisibility(app: LCAppModel) {}
+    // GD doesn't need JIT. If a player turns JIT on in Advanced settings, LiveContainer's
+    // own JIT flow isn't available from this screen, so we just don't start it.
+    func jitLaunch(appName: String, classicMode: UInt) async {}
+    func jitLaunch(withScript script: String, appName: String, classicMode: UInt) async {}
+    func jitLaunch(withPID pid: Int, withScript script: String?, appName: String) async {}
+    func showRunWhenMultitaskAlert() async -> Bool? { true }
+}
+
+enum GDPSInstaller {
+
+    /// The LiveContainer app folder used for a GD version, e.g. "GDPS-2.2.app".
+    static func folderName(for game: GDPSGame) -> String {
+        let safe = game.id.map { $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" ? $0 : "_" }
+        return "GDPS-\(String(safe)).app"
+    }
+
+    /// Finds the LiveContainer model for an installed GD version.
+    @MainActor
+    static func appModel(folder: String) -> LCAppModel? {
+        let model = DataManager.shared.model
+        return (model.apps + model.hiddenApps).first { $0.appInfo.relativeBundlePath == folder }
+    }
+
+    /// True once LiveContainer has a signing certificate (needed to run apps without JIT).
+    static var isSigningSetUp: Bool { LCSharedUtils.certificatePassword() != nil }
+
+    // MARK: - Install
+
+    static func install(game: GDPSGame, build: GDPSBuild,
+                        progress: @escaping (GDPSInstallStage) -> Void) async throws {
+        guard let url = URL(string: build.url) else { throw GDPSError("The build's download link is invalid.") }
+        let fm = FileManager.default
+        let work = fm.temporaryDirectory.appendingPathComponent("gdps-\(UUID().uuidString)")
+        try fm.createDirectory(at: work, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: work) }
+
+        // 1. Download
+        let ipa = work.appendingPathComponent("game.ipa")
+        try await GDPSDownloader.download(from: url, to: ipa) { received, total, speed in
+            progress(.downloading(received: received, total: total, bytesPerSecond: speed))
+        }
+
+        // 2. Verify
+        if let expected = build.sha256?.trimmingCharacters(in: .whitespaces), !expected.isEmpty {
+            let actual = try sha256Hex(of: ipa)
+            guard actual.caseInsensitiveCompare(expected) == .orderedSame else {
+                throw GDPSError("The download is damaged or was changed (SHA-256 mismatch). Try again; if it keeps happening, tell the server owner.")
+            }
+        }
+
+        // 3. Extract (LiveContainer's own unzip, which handles big IPAs well)
+        let extractProgress = Progress.discreteProgress(totalUnitCount: 100)
+        let observer = extractProgress.observe(\.fractionCompleted) { p, _ in progress(.extracting(fraction: p.fractionCompleted)) }
+        let status = await Task.detached { extract(ipa.path, work.path, extractProgress) }.value
+        observer.invalidate()
+        guard status == 0 else { throw GDPSError("This file isn't a valid .ipa.") }
+        try? fm.removeItem(at: ipa)
+
+        let payload = work.appendingPathComponent("Payload")
+        guard let appName = try fm.contentsOfDirectory(atPath: payload.path).first(where: { $0.hasSuffix(".app") }) else {
+            throw GDPSError("No app was found inside the .ipa.")
+        }
+        let extractedApp = payload.appendingPathComponent(appName)
+        guard LCAppInfo(bundlePath: extractedApp.path) != nil else {
+            throw GDPSError("The app inside the .ipa has no readable Info.plist.")
+        }
+
+        // 4. Put it in LiveContainer's Applications folder, replacing this GD version's old build
+        let folder = folderName(for: game)
+        let destination = LCPath.bundlePath.appendingPathComponent(folder)
+        try fm.createDirectory(at: LCPath.bundlePath, withIntermediateDirectories: true)
+
+        let oldModel = await appModel(folder: folder)
+        if let oldModel, oldModel.isAppRunning {
+            throw GDPSError("Close the game before updating it.")
+        }
+        if fm.fileExists(atPath: destination.path) {
+            try fm.removeItem(at: destination)
+        }
+        try fm.moveItem(at: extractedApp, to: destination)
+
+        guard let appInfo = LCAppInfo(bundlePath: destination.path) else {
+            throw GDPSError("Couldn't read the installed app.")
+        }
+        appInfo.relativeBundlePath = folder
+        appInfo.isShared = false
+
+        // 5. Patch + sign it with LiveContainer's certificate (JIT-less mode)
+        var signError: String?
+        var signOK = false
+        var signObserver: NSKeyValueObservation?
+        defer { signObserver?.invalidate() }
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+            appInfo.patchExecAndSignIfNeed(completionHandler: { success, error in
+                signOK = success
+                signError = error
+                c.resume()
+            }, progressHandler: { p in
+                guard let p else { return }
+                signObserver = p.observe(\.fractionCompleted) { p, _ in progress(.signing(fraction: p.fractionCompleted)) }
+            }, forceSign: false)
+        }
+        if !signOK {
+            throw GDPSError(signError.map { "Signing failed: \($0.loc)" } ?? "Signing failed.")
+        }
+
+        // 6. Keep the player's save data and settings when updating; otherwise use defaults
+        if let oldModel {
+            await MainActor.run { LCAppModel.copy(fromApp: oldModel, toAppInfo: appInfo) }
+        } else {
+            appInfo.spoofSDKVersion = true
+        }
+        appInfo.installationDate = Date()
+
+        // 7. Show it to LiveContainer
+        await MainActor.run {
+            let shared = DataManager.shared.model
+            let newModel = LCAppModel(appInfo: appInfo, delegate: GDPSAppModelDelegate.shared)
+            if let oldModel {
+                shared.apps.removeAll { $0 == oldModel }
+                shared.hiddenApps.removeAll { $0 == oldModel }
+            }
+            shared.apps.append(newModel)
+        }
+    }
+
+    // MARK: - Launch
+
+    @MainActor
+    static func launch(folder: String) async throws {
+        guard let model = appModel(folder: folder) else {
+            throw GDPSError("This version isn't installed.")
+        }
+        guard isSigningSetUp else {
+            throw GDPSError("One-time setup needed: open Settings (gear icon) and import the signing certificate from SideStore/AltStore.")
+        }
+        model.delegate = GDPSAppModelDelegate.shared
+        // LiveContainer restarts itself into the game.
+        try await model.runApp(multitask: false)
+    }
+
+    // MARK: - Uninstall
+
+    /// Removes a GD version and its save data.
+    @MainActor
+    static func uninstall(folder: String) throws {
+        let fm = FileManager.default
+        if let model = appModel(folder: folder) {
+            if model.isAppRunning { throw GDPSError("Close the game first.") }
+            for container in model.uiContainers {
+                try? fm.removeItem(at: container.containerURL)
+            }
+            DataManager.shared.model.apps.removeAll { $0 == model }
+            DataManager.shared.model.hiddenApps.removeAll { $0 == model }
+        }
+        let path = LCPath.bundlePath.appendingPathComponent(folder)
+        if fm.fileExists(atPath: path.path) { try fm.removeItem(at: path) }
+    }
+
+    // MARK: - Helpers
+
+    static func sha256Hex(of file: URL) throws -> String {
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while true {
+            let chunk = try handle.read(upToCount: 1 << 20) ?? Data()
+            if chunk.isEmpty { break }
+            hasher.update(data: chunk)
+        }
+        return hasher.finalize().map { String(format: "%02X", $0) }.joined()
+    }
+}
+
+/// URLSession download with progress reporting.
+final class GDPSDownloader: NSObject, URLSessionDownloadDelegate {
+    private let destination: URL
+    private let onProgress: (Int64, Int64?, Double) -> Void
+    private var continuation: CheckedContinuation<Void, Error>?
+    private let started = Date()
+    private var lastReport = Date.distantPast
+
+    private init(destination: URL, onProgress: @escaping (Int64, Int64?, Double) -> Void) {
+        self.destination = destination
+        self.onProgress = onProgress
+    }
+
+    static func download(from url: URL, to destination: URL,
+                         onProgress: @escaping (Int64, Int64?, Double) -> Void) async throws {
+        let delegate = GDPSDownloader(destination: destination, onProgress: onProgress)
+        let session = URLSession(configuration: .default, delegate: delegate, delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        let task = session.downloadTask(with: url)
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
+                delegate.continuation = c
+                task.resume()
+            }
+        } onCancel: {
+            task.cancel()
+        }
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
+                    totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        let now = Date()
+        guard now.timeIntervalSince(lastReport) > 0.1 else { return }
+        lastReport = now
+        let speed = Double(totalBytesWritten) / max(now.timeIntervalSince(started), 0.001)
+        onProgress(totalBytesWritten, totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : nil, speed)
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+        if let http = downloadTask.response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            finish(GDPSError("The server answered \(http.statusCode) for this download."))
+            return
+        }
+        do {
+            try? FileManager.default.removeItem(at: destination)
+            try FileManager.default.moveItem(at: location, to: destination)
+            finish(nil)
+        } catch {
+            finish(error)
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if let error { finish(error) }
+    }
+
+    private func finish(_ error: Error?) {
+        guard let c = continuation else { return }
+        continuation = nil
+        if let error { c.resume(throwing: error) } else { c.resume() }
+    }
+}
