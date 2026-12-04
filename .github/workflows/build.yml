@@ -1,6 +1,6 @@
 name: Build Unnamed GDPS (iOS)
 
-# Builds the .ipa on GitHub's free macOS 26 runner, using its Xcode 27.
+# Builds the .ipa on GitHub's Xcode 27 Mac runner (free for public repos; can queue for a while).
 # - Every push: the .ipa files appear under the run's "Artifacts".
 # - Push a tag like v1.0.0: also published as a GitHub Release.
 on:
@@ -15,7 +15,7 @@ permissions:
 jobs:
   build:
     name: Build .ipa
-    runs-on: macos-26
+    runs-on: xcode-27
     env:
       scheme: LiveContainer
       archive_path: archive
