@@ -1,6 +1,6 @@
 name: Build Unnamed GDPS (iOS)
 
-# Builds the .ipa on GitHub's Xcode 27 Mac runner.
+# Builds the .ipa on GitHub's free macOS 26 runner, using its Xcode 27.
 # - Every push: the .ipa files appear under the run's "Artifacts".
 # - Push a tag like v1.0.0: also published as a GitHub Release.
 on:
@@ -15,7 +15,7 @@ permissions:
 jobs:
   build:
     name: Build .ipa
-    runs-on: xcode-27
+    runs-on: macos-26
     env:
       scheme: LiveContainer
       archive_path: archive
@@ -24,6 +24,18 @@ jobs:
         uses: actions/checkout@v6
         with:
           submodules: recursive
+
+      - name: Select Xcode 27
+        run: |
+          ls -d /Applications/Xcode*.app
+          XCODE=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then
+            echo "::error::Xcode 27 is not installed on this runner; LiveContainer needs the iOS 27 SDK."
+            exit 1
+          fi
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
 
       - name: Prepare dependencies
         run: sh .github/prepare_dependencies.sh
