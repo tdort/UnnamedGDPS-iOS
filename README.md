@@ -28,7 +28,9 @@ Two files are built:
 
 ## Branding
 
-- **Name, manifest URL, links, launcher version:** `LiveContainerSwiftUI/GDPS/GDPSConfig.swift`
+- **Name, manifest URL, links:** `LiveContainerSwiftUI/GDPS/GDPSConfig.swift`
+- **Version:** `CFBundleShortVersionString` in `LiveContainer/Info.plist` (currently 1.0.0). The launcher reads it from there.
+- **Bundle ID:** `com.unnamedgdps.ioslauncher`, set by `LIVECONTAINER_BUNDLE_IDENTIFIER` in `xcconfigs/Global.xcconfig`. The keychain groups in `entitlements.xml` and a few engine files are derived from it, so change them all together if you ever change it.
 - **Colours:** `GDPSTheme` in the same file (matches the Windows launcher)
 - **Icon + in-app logo:** `python3 GDPSTools/make_icons.py path/to/logo.png` (a square PNG, 1024×1024 is best)
 - **Home-screen name:** `CFBundleDisplayName` in `LiveContainer/Info.plist`
@@ -65,7 +67,7 @@ Add an `"ios"` list to each GD version that has an iOS build (newest first). The
 }
 ```
 
-- `iosLauncher` shows an "update available" banner when its `version` is higher than `GDPSConfig.launcherVersion`. iOS apps can't replace themselves, so `url` should point to where players get the new `.ipa` (the GitHub release page, for example).
+- `iosLauncher` shows an "update available" banner when its `version` is higher than the app's version. iOS apps can't replace themselves, so `url` should point to where players get the new `.ipa` (the GitHub release page, for example).
 - Each `ios[].url` must be an **.ipa** of your GD client that's already pointed at your server.
 - Get the hash with `tools\hash.ps1` from the Windows launcher project, same as for the zips.
 
@@ -81,7 +83,7 @@ With a free Apple ID the app must be refreshed every 7 days. The +SideStore buil
 
 ## Known limitations
 
-- It uses LiveContainer's internal app ID and `livecontainer://` link scheme, since the engine depends on them. So it **replaces the real LiveContainer app** if a player has it installed. Each LiveContainer keeps its own games, so nothing breaks, but you can't have both at once.
+- It has its own bundle ID (`com.unnamedgdps.ioslauncher`), so it installs **next to** the real LiveContainer instead of replacing it. It still uses LiveContainer's `livecontainer://` link scheme, which the engine needs internally. If a player has both apps installed, `livecontainer://` links from other apps may open either one.
 - Supported launch modes: JIT-less (certificate), Jailbreak JIT and TrollStore JIT, all detected automatically. External JIT enablers (StikDebug, SideJITServer…) aren't wired into this screen.
 - Game `.ipa` files must be **decrypted**. LiveContainer can't run encrypted App Store builds.
 - Geode isn't included yet.

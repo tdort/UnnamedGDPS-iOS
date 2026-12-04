@@ -11,9 +11,10 @@ enum GDPSConfig {
     /// Shown at the top of the launcher.
     static let name = "Unnamed GDPS"
 
-    /// Version of THIS launcher app. Raise it for every release and put the same
-    /// number in manifest.json → "iosLauncher" → "version" to tell players to update.
-    static let launcherVersion = "1.0.0"
+    /// Version of THIS launcher app, read from Info.plist (CFBundleShortVersionString in
+    /// LiveContainer/Info.plist). Raise it there for every release, and put the same number in
+    /// manifest.json → "iosLauncher" → "version" to tell players to update.
+    static let launcherVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
 
     /// The same manifest.json the Windows launcher uses. iOS builds go in each game's "ios" list.
     static let manifestURL = URL(string: "https://unnamedgdps.cc.cd/launcher/manifest.json")!
