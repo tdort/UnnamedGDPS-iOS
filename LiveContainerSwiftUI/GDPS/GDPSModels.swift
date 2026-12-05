@@ -23,13 +23,20 @@ struct GDPSManifest: Decodable {
     var iosGames: [GDPSGame] { games.filter { !($0.ios ?? []).isEmpty } }
 }
 
-/// "iosLauncher": tells players a newer version of this app exists.
-/// The app can't replace itself on iOS, so "url" should be where they get it
-/// (a sideloading source, or your download page).
+/// "iosLauncher": tells players a newer version of this app exists, and how to get it.
+/// iOS apps can't overwrite themselves, so the update is handed to whatever installed the app:
+///   - TrollStore  → "tipa" (or "ipa"), installed in place via apple-magnifier://install
+///   - SideStore   → "sideStoreIpa" (or "ipa"), installed via sidestore://install
+///   - otherwise   → "url" (a download page) is opened
 struct GDPSLauncherRelease: Decodable {
     var version: String
     var url: String?
+    var ipa: String?
+    var sideStoreIpa: String?
+    var tipa: String?
     var notes: String?
+    /// Start the update as soon as the launcher opens (TrollStore/SideStore only).
+    var mandatory: Bool?
 }
 
 struct GDPSGame: Decodable, Identifiable, Hashable {

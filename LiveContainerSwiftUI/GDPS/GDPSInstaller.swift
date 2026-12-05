@@ -24,12 +24,18 @@ final class GDPSAppModelDelegate: LCAppModelDelegate {
     static let shared = GDPSAppModelDelegate()
     func closeNavigationView() {}
     func changeAppVisibility(app: LCAppModel) {}
-    // Jailbreak/TrollStore JIT doesn't go through these: the game is launched normally and
-    // gets JIT from the jailbreak (or TrollStore) at startup. These are only called if a player
-    // forces "Launch with JIT" via an external enabler in Advanced settings, which isn't
-    // wired up on this screen.
-    func jitLaunch(appName: String, classicMode: UInt) async {}
-    func jitLaunch(withScript script: String, appName: String, classicMode: UInt) async {}
+    // JIT through an external enabler (StikDebug etc., picked in Settings). LiveContainer has
+    // already stored which game to start; askForJIT opens the enabler, which relaunches the
+    // launcher with JIT attached, and the launcher then boots straight into the game.
+    // (Jailbreak/TrollStore JIT doesn't come through here.)
+    func jitLaunch(appName: String, classicMode: UInt) async {
+        await jitLaunch(withScript: "", appName: appName, classicMode: classicMode)
+    }
+    func jitLaunch(withScript script: String, appName: String, classicMode: UInt) async {
+        _ = await LCUtils.askForJIT(withScript: script, appName: appName, classicMode: classicMode) { message in
+            NSLog("[GDPS JIT] %@", message)
+        }
+    }
     func jitLaunch(withPID pid: Int, withScript script: String?, appName: String) async {}
     func showRunWhenMultitaskAlert() async -> Bool? { true }
 }
@@ -68,13 +74,28 @@ enum GDPSInstaller {
         return true
     }
 
+    /// The JIT method picked in Settings (gear icon → JIT enabler), if any.
+    static var selectedJITEnabler: JITEnablerType? {
+        let d = LCUtils.appGroupUserDefault
+        guard d.object(forKey: "LCJITEnablerType") != nil else { return nil }
+        return JITEnablerType(rawValue: d.integer(forKey: "LCJITEnablerType"))
+    }
+
+    /// StikDebug is picked as the JIT method and can be used here: PLAY hands over to StikDebug,
+    /// which restarts the launcher with JIT, and no certificate is needed. Below iOS 26 only —
+    /// from iOS 26 on LiveContainer always requires the certificate (JIT-less mode).
+    static var usesStikDebug: Bool {
+        jitAllowedOnThisIOS && !hasJailbreakJIT && !isTrollStore && selectedJITEnabler == .StikJIT
+    }
+
     /// Which way games will be started.
     static var runMode: String? {
-        if isSigningSetUp { return hasJailbreakJIT ? "JIT-less + Jailbreak JIT" : "JIT-less" }
-        guard jitAllowedOnThisIOS else { return nil }
-        if hasJailbreakJIT { return "Jailbreak JIT" }
-        if isTrollStore { return "TrollStore JIT" }
-        return nil
+        if jitAllowedOnThisIOS {
+            if hasJailbreakJIT { return isSigningSetUp ? "JIT-less + Jailbreak JIT" : "Jailbreak JIT" }
+            if isTrollStore && !isSigningSetUp { return "TrollStore JIT" }
+            if usesStikDebug { return "StikDebug JIT" }
+        }
+        return isSigningSetUp ? "JIT-less" : nil
     }
 
     /// Games can start: either signing is set up, or a jailbreak/TrollStore provides JIT.
@@ -188,11 +209,17 @@ enum GDPSInstaller {
             throw GDPSError("This version isn't installed.")
         }
         guard canLaunch else {
-            throw GDPSError("One-time setup needed: open Settings (gear icon) and import the signing certificate from SideStore/AltStore. (Jailbroken or TrollStore phones below iOS 26 don't need this.)")
+            throw GDPSError("One-time setup needed: open Settings (gear icon) and import the signing certificate. Below iOS 26 you can instead pick StikDebug as the JIT method there.")
         }
         model.delegate = GDPSAppModelDelegate.shared
-        // LiveContainer restarts itself into the game.
-        try await model.runApp(multitask: false)
+        if usesStikDebug {
+            // Hand over to StikDebug: it relaunches the launcher with JIT attached and the
+            // launcher boots straight into the game.
+            try await model.runApp(multitask: false, forceJIT: true)
+        } else {
+            // LiveContainer restarts itself into the game.
+            try await model.runApp(multitask: false)
+        }
     }
 
     // MARK: - Uninstall

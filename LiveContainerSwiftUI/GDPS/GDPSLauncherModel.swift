@@ -113,7 +113,19 @@ final class GDPSLauncherModel: ObservableObject {
         }
         installed = GDPSStore.loadInstalled()
         select(gameId: selectedGameId ?? GDPSStore.lastGame)
+        autoUpdateLauncher()
         autoUpdateGeode()
+    }
+
+    /// "mandatory" launcher updates start by themselves (once per version per app start),
+    /// when TrollStore or SideStore can install them.
+    private var startedLauncherUpdate: String?
+    private func autoUpdateLauncher() {
+        guard let update = launcherUpdate, update.mandatory == true,
+              startedLauncherUpdate != update.version,
+              GDPSUpdater.method(for: update) != .downloadPage else { return }
+        startedLauncherUpdate = update.version
+        GDPSUpdater.start(update)
     }
 
     // MARK: Geode

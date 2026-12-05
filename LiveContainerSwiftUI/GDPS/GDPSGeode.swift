@@ -46,7 +46,8 @@ enum GDPSGeode {
 
     /// With JIT (jailbreak/TrollStore), Geode hooks GD at runtime.
     static var hasJIT: Bool {
-        GDPSInstaller.jitAllowedOnThisIOS && (GDPSInstaller.hasJailbreakJIT || GDPSInstaller.isTrollStore)
+        GDPSInstaller.jitAllowedOnThisIOS &&
+            (GDPSInstaller.hasJailbreakJIT || GDPSInstaller.isTrollStore || GDPSInstaller.usesStikDebug)
     }
 
     /// Without JIT, GD is pre-patched before launch (GDPSGeodeJITLess), which needs the certificate.

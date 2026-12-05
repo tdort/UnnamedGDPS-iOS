@@ -42,9 +42,13 @@ Add an `"ios"` list to each GD version that has an iOS build (newest first). The
 ```json
 {
   "iosLauncher": {
-    "version": "1.0.0",
-    "url": "https://github.com/YOU/REPO/releases/latest",
-    "notes": "First release"
+    "version": "1.1.0",
+    "url": "https://github.com/tdort/UnnamedGDPS-iOS/releases/latest",
+    "ipa": "https://github.com/tdort/UnnamedGDPS-iOS/releases/latest/download/UnnamedGDPS.ipa",
+    "sideStoreIpa": "https://github.com/tdort/UnnamedGDPS-iOS/releases/latest/download/UnnamedGDPS+SideStore.ipa",
+    "tipa": "https://github.com/tdort/UnnamedGDPS-iOS/releases/latest/download/UnnamedGDPS.tipa",
+    "notes": "StikDebug JIT, JIT-less Geode",
+    "mandatory": false
   },
   "games": [
     {
@@ -77,7 +81,7 @@ Add an `"ios"` list to each GD version that has an iOS build (newest first). The
   }
   ```
   `url` can be `Geode.ios.dylib` itself, or a zip containing it (like Geode's own `geode-vX-ios.zip`). `gd` is the GD version the loader was built for; if the installed game doesn't match, the checkbox is disabled. Raise `version` to push an update: players with Geode ticked get it automatically the next time they open the launcher or press PLAY.
-- `iosLauncher` shows an "update available" banner when its `version` is higher than the app's version. iOS apps can't replace themselves, so `url` should point to where players get the new `.ipa` (the GitHub release page, for example).
+- `iosLauncher` shows an "update available" banner when its `version` is higher than the app's version. The **Update** button installs it through whatever the player uses: **TrollStore** (`tipa`) and **SideStore** (`sideStoreIpa` for the +SideStore build, `ipa` otherwise) install it directly. Everyone else (iloader, Sideloadly…) gets `url`, the download page. With `"mandatory": true` the TrollStore/SideStore update starts as soon as the launcher opens. The `releases/latest/download/...` links always point at the newest GitHub release, so you only need to change `version` and `notes` for each release.
 - Each `ios[].url` must be an **.ipa** of your GD client that's already pointed at your server.
 - Get the hash with `tools\hash.ps1` from the Windows launcher project, same as for the zips.
 
@@ -90,6 +94,8 @@ Add an `"ios"` list to each GD version that has an iOS build (newest first). The
 With a free Apple ID the app must be refreshed every 7 days. The +SideStore build can do this itself.
 
 **App IDs:** each build uses **1 App ID** (free Apple IDs get 10 per week). LiveContainer's app extensions (multitasking windows, home-screen shortcuts, share-to-install) and SideStore's widget are removed at build time because the launcher doesn't use them.
+
+**StikDebug (iOS 15–25):** in Settings (gear icon), pick **StikDebug** as the JIT method. No certificate is needed: PLAY hands over to StikDebug, which restarts the launcher with JIT and starts the game, with Geode in full JIT mode. Start games from the launcher's PLAY button, not by enabling JIT in StikDebug yourself. From iOS 26 on, LiveContainer always needs the certificate.
 
 **Jailbroken / TrollStore (iOS 15–25):** install `UnnamedGDPS.tipa` with TrollStore and skip the certificate step. The launcher detects the jailbreak (or TrollStore) and starts games with JIT. The header shows the mode in use, for example "Jailbreak JIT". From iOS 26 on, LiveContainer only supports JIT-less mode, so do the certificate setup there.
 

@@ -102,13 +102,15 @@ struct GDPSLauncherView: View {
         if let update = model.launcherUpdate {
             banner(icon: "arrow.down.circle.fill", color: GDPSTheme.warn, bg: Color(hex: 0x2A2410),
                    text: "Launcher \(update.version) is available" + (update.notes.map { " · \($0)" } ?? ""),
-                   button: update.url == nil ? nil : "Get it") {
-                if let s = update.url, let url = URL(string: s) { openURL(url) }
+                   button: GDPSUpdater.buttonTitle(for: update)) {
+                GDPSUpdater.start(update)
             }
         }
         if !GDPSInstaller.canLaunch {
             banner(icon: "key.fill", color: GDPSTheme.warn, bg: Color(hex: 0x2A2410),
-                   text: "One-time setup: import the signing certificate so games can run.",
+                   text: GDPSInstaller.jitAllowedOnThisIOS
+                       ? "One-time setup: import the signing certificate, or pick StikDebug as the JIT method."
+                       : "One-time setup: import the signing certificate so games can run.",
                    button: "Set up") { router.showSettings = true }
         }
         if model.isOffline {
