@@ -16,7 +16,7 @@ How it works:
 Builds run on GitHub Actions (`.github/workflows/build.yml`) using GitHub's Xcode 27 Mac runner.
 
 - **Every push to `main`:** open the run in the **Actions** tab and download `UnnamedGDPS.ipa` / `UnnamedGDPS+SideStore.ipa` from **Artifacts**.
-- **A release:** push a tag, e.g. `git tag v1.0.0 && git push origin v1.0.0`. Both `.ipa` files get attached to a GitHub Release, which gives you a permanent download link to share.
+- **A release:** raise `CFBundleShortVersionString` in `LiveContainer/Info.plist` and push to `main`. When the build finishes, it publishes a GitHub Release `v<version>` with all three files (pushing a tag like `v1.2.0` works too). Then put the same version in `manifest.json` → `iosLauncher` so players get the update.
 
 Two files are built:
 
