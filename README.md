@@ -95,9 +95,9 @@ With a free Apple ID the app must be refreshed every 7 days. The +SideStore buil
 
 **App IDs:** each build uses **1 App ID** (free Apple IDs get 10 per week). LiveContainer's app extensions (multitasking windows, home-screen shortcuts, share-to-install) and SideStore's widget are removed at build time because the launcher doesn't use them.
 
-**StikDebug (iOS 15–25):** in Settings (gear icon), pick **StikDebug** as the JIT method. No certificate is needed: PLAY hands over to StikDebug, which restarts the launcher with JIT and starts the game, with Geode in full JIT mode. Start games from the launcher's PLAY button, not by enabling JIT in StikDebug yourself. From iOS 26 on, LiveContainer always needs the certificate.
+**StikDebug (iOS 15–18):** in Settings (gear icon), pick **StikDebug** as the JIT method. No certificate is needed: PLAY hands over to StikDebug, which restarts the launcher with JIT and starts the game, with Geode in full JIT mode. Start games from the launcher's PLAY button, not by enabling JIT in StikDebug yourself. From iOS 26 on, LiveContainer always needs the certificate.
 
-**Jailbroken / TrollStore (iOS 15–25):** install `UnnamedGDPS.tipa` with TrollStore and skip the certificate step. The launcher detects the jailbreak (or TrollStore) and starts games with JIT. The header shows the mode in use, for example "Jailbreak JIT". From iOS 26 on, LiveContainer only supports JIT-less mode, so do the certificate setup there.
+**Jailbroken / TrollStore (iOS 15–18):** install `UnnamedGDPS.tipa` with TrollStore and skip the certificate step. The launcher detects the jailbreak (or TrollStore) and starts games with JIT. The header shows the mode in use, for example "Jailbreak JIT". From iOS 26 on, LiveContainer only supports JIT-less mode, so do the certificate setup there.
 
 ## Known limitations
 
