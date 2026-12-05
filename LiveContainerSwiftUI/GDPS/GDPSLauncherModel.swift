@@ -133,7 +133,7 @@ final class GDPSLauncherModel: ObservableObject {
         if let reason = geodeUnavailableReason { return reason }
         if !geodeOn { return "Off · \(release.version) available" }
         if let v = GDPSGeode.installedVersion(game) {
-            return v == release.version ? "On · \(v)" : "On · updating to \(release.version)"
+            return v == release.version ? "On · \(v) · \(GDPSGeode.modeLabel)" : "On · updating to \(release.version)"
         }
         return "On · downloads \(release.version) before playing"
     }
@@ -209,10 +209,24 @@ final class GDPSLauncherModel: ObservableObject {
             guard let inst = installed[game.id] else { return }
             let wantGeode = geodeOn && geodeUnavailableReason == nil
             let start: @MainActor () -> Void = { [weak self] in
-                GDPSGeode.apply(enabled: wantGeode, game: game, installed: inst)
+                guard let self else { return }
+                self.busy = true
+                self.progressTitle = "Starting…"
+                self.progressDetail = ""
+                self.progressFraction = nil
                 Task {
-                    do { try await GDPSInstaller.launch(folder: inst.folder) }
-                    catch { self?.alertMessage = error.localizedDescription }
+                    do {
+                        // Patch GD for JIT-less Geode, or put the original executable back.
+                        try await GDPSGeodeJITLess.prepare(game: game, installed: inst, geodeOn: wantGeode) { [weak self] text in
+                            self?.progressTitle = text
+                        }
+                        GDPSGeode.apply(enabled: wantGeode, game: game, installed: inst)
+                        self.busy = false
+                        try await GDPSInstaller.launch(folder: inst.folder)
+                    } catch {
+                        self.busy = false
+                        self.alertMessage = error.localizedDescription
+                    }
                 }
             }
             if wantGeode, let release = game.iosGeode, GDPSGeode.needsDownload(game), !isOffline {

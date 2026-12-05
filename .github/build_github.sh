@@ -6,6 +6,9 @@ brew install ldid
 # move lc to working folder
 mv "$archive_path.xcarchive/Products/Applications" Payload
 
+# Unnamed GDPS: TulipHook (from the Geode iOS launcher, BSL-1.0) for JIT-less Geode patching
+cp GDPSTools/geode/libTulipHook.dylib Payload/LiveContainer.app/Frameworks/
+
 # temporarily move sidestore support framrwork to tmp before zip
 mkdir tmp
 mv Payload/LiveContainer.app/Frameworks/SideStoreSupport.framework ./tmp

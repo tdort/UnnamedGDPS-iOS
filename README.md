@@ -96,7 +96,10 @@ With a free Apple ID the app must be refreshed every 7 days. The +SideStore buil
 - It has its own bundle ID (`com.unnamedgdps.ioslauncher`), so it installs **next to** the real LiveContainer instead of replacing it. It still uses LiveContainer's `livecontainer://` link scheme, which the engine needs internally. If a player has both apps installed, `livecontainer://` links from other apps may open either one.
 - Supported launch modes: JIT-less (certificate), Jailbreak JIT and TrollStore JIT, all detected automatically. External JIT enablers (StikDebug, SideJITServer…) aren't wired into this screen.
 - Game `.ipa` files must be **decrypted**. LiveContainer can't run encrypted App Store builds.
-- **Geode works with JIT only** (jailbreak or TrollStore, below iOS 26). It's loaded the same way as in Geode's official iOS launcher: `Geode.ios.dylib` goes into a tweaks folder that LiveContainer loads into the game. The official launcher's JIT-less mode also pre-patches the GD binary so Geode can hook without JIT; that patcher isn't ported yet, so on JIT-less phones the checkbox is disabled.
+- **Geode** works in both modes, like Geode's official iOS launcher:
+  - **JIT** (jailbreak/TrollStore, below iOS 26): `Geode.ios.dylib` is loaded into the game and hooks it at runtime.
+  - **JIT-less** (certificate): before each PLAY the launcher pre-patches GD's executable so every function Geode and the enabled mods hook jumps to Geode's handler. It signs Geode and the mods, and starts GD with `--geode:use-common-handler-offset=…`. It only re-patches when Geode or the mods change. Mods marked `requires-patching` can't work without JIT and are skipped. **After installing or enabling mods in-game, close GD and press PLAY in the launcher again** so they get patched in.
+  - Turning Geode off restores GD's original executable.
 
 ## Updating the LiveContainer engine
 
@@ -115,6 +118,8 @@ Files changed from LiveContainer:
 - `.github/workflows/build.yml`: the build
 
 ## Credits & license
+
+- **[Geode iOS launcher](https://github.com/geode-sdk/ios-launcher)**: the JIT-less patcher (`LiveContainerSwiftUI/GDPS/GeodePatcher`, ported) and `libTulipHook.dylib` (`GDPSTools/geode`). Boost Software License 1.0, see `GDPSTools/geode/GEODE-IOS-LAUNCHER-LICENSE.txt`.
 
 - **[LiveContainer](https://github.com/LiveContainer/LiveContainer)** by Duy Tran (khanhduytran0), hugeBlack and contributors: the engine that runs apps without installing them. AGPL-3.0.
 - Launcher UI and GDPS integration: Unnamed GDPS.

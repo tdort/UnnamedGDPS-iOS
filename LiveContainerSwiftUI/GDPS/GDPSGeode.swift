@@ -44,18 +44,19 @@ enum GDPSGeode {
 
     // MARK: - Can Geode run here?
 
-    /// Geode hooks GD's functions by rewriting code in memory, which needs JIT.
-    /// The official launcher's JIT-less mode instead pre-patches the GD binary (a large
-    /// separate patcher); that isn't included here yet, so Geode is only offered with JIT.
+    /// With JIT (jailbreak/TrollStore), Geode hooks GD at runtime.
     static var hasJIT: Bool {
         GDPSInstaller.jitAllowedOnThisIOS && (GDPSInstaller.hasJailbreakJIT || GDPSInstaller.isTrollStore)
     }
+
+    /// Without JIT, GD is pre-patched before launch (GDPSGeodeJITLess), which needs the certificate.
+    static var modeLabel: String { hasJIT ? "JIT" : "JIT-less" }
 
     /// nil = Geode can be used; otherwise the reason it can't.
     @MainActor
     static func unavailableReason(_ game: GDPSGame, installed: GDPSInstalled?) -> String? {
         guard let release = game.iosGeode else { return "No Geode for this version" }
-        if !hasJIT { return "Geode needs JIT (jailbreak or TrollStore)" }
+        if !hasJIT && !GDPSInstaller.isSigningSetUp { return "Set up signing first (gear icon)" }
         if let wantedGD = release.gd, let inst = installed,
            let gdVersion = GDPSInstaller.appModel(folder: inst.folder)?.appInfo.version(),
            gdVersion != wantedGD {

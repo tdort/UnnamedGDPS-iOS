@@ -432,6 +432,16 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
     }
     setenv("LC_GLOBAL_TWEAKS_FOLDER", tweakFolder.UTF8String, 1);
 
+    // Unnamed GDPS: launch arguments for the game. Geode reads LAUNCHARGS (e.g. the JIT-less
+    // --geode:use-common-handler-offset=...). Set by the launcher right before PLAY.
+    NSString *gdpsLaunchArgs = [lcUserDefaults stringForKey:@"GDPSLaunchArgs"];
+    if (gdpsLaunchArgs.length > 0) {
+        setenv("LAUNCHARGS", gdpsLaunchArgs.UTF8String, 1);
+        setenv("GAME", "1", 1);
+    } else {
+        unsetenv("LAUNCHARGS");
+    }
+
     // Update TweakLoader symlink
     NSString *tweakLoaderPath = [tweakFolder stringByAppendingPathComponent:@"TweakLoader.dylib"];
     if (![fm fileExistsAtPath:tweakLoaderPath]) {
