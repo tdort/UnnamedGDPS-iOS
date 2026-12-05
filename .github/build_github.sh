@@ -9,10 +9,19 @@ mv "$archive_path.xcarchive/Products/Applications" Payload
 # Unnamed GDPS: TulipHook (from the Geode iOS launcher, BSL-1.0) for JIT-less Geode patching
 cp GDPSTools/geode/libTulipHook.dylib Payload/LiveContainer.app/Frameworks/
 
+# Unnamed GDPS: drop LiveContainer's app extensions. Each one costs players a free-account
+# App ID, and the launcher doesn't use them (LiveProcess = multitasking windows,
+# LaunchAppExtension = home-screen shortcuts, ShareExtension = "share .ipa to LiveContainer").
+# Normal launching restarts the main app into the game and needs none of them.
+rm -rf Payload/LiveContainer.app/PlugIns Payload/LiveContainer.app/Extensions
+
 # temporarily move sidestore support framrwork to tmp before zip
 mkdir tmp
 mv Payload/LiveContainer.app/Frameworks/SideStoreSupport.framework ./tmp
 
+if find Payload -name "*.appex" | grep -q .; then
+  echo "::error::App extensions found in the build:"; find Payload -name "*.appex"; exit 1
+fi
 zip -r "$scheme.ipa" "Payload" -x "._*" -x ".DS_Store" -x "__MACOSX"
 
 mv ./tmp/SideStoreSupport.framework Payload/LiveContainer.app/Frameworks
@@ -63,17 +72,18 @@ cp -r ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/Metadata.app
 sed -i '' 's/9SideStore20RefreshAllAppsIntentV/16SideStoreSupport20RefreshAllAppsIntentV/g' ./Payload/LiveContainer.app/Metadata.appintents/extract.actionsdata
 sed -i '' 's/9SideStore26RefreshAllAppsWidgetIntentV/16SideStoreSupport26RefreshAllAppsWidgetIntentV/g' ./Payload/LiveContainer.app/Metadata.appintents/extract.actionsdata
 
-# AltWidgetExtension
-mv ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/PlugIns/AltWidgetExtension.appex ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex
-/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.unnamedgdps.ioslauncher.LiveWidget"  ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/Info.plist
-/usr/libexec/PlistBuddy -c "Set :CFBundleExecutable LiveWidgetExtension"  ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/Info.plist
-mv ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/AltWidgetExtension ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/LiveWidgetExtension
+# Unnamed GDPS: no SideStore widget either (it would be another App ID)
+rm -rf ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/PlugIns
 
 # Sign
 rm -r .zsign_cache
 find payloadlc/Payload -type d -name "_CodeSignature" -exec rm -r {} +
 
-ldid -S.github/sidelc/LiveWidgetExtension_adhoc.xml ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/LiveWidgetExtension
+
+# Unnamed GDPS: make sure no app extension is left (each would cost players an App ID)
+if find Payload -name "*.appex" | grep -q .; then
+  echo "::error::App extensions found in the SideStore build:"; find Payload -name "*.appex"; exit 1
+fi
 
 # package
 zip -r "$scheme+SideStore.ipa" "Payload" -x "._*" -x ".DS_Store" -x "__MACOSX"

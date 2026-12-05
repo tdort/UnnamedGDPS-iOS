@@ -89,6 +89,8 @@ Add an `"ios"` list to each GD version that has an iOS build (newest first). The
 
 With a free Apple ID the app must be refreshed every 7 days. The +SideStore build can do this itself.
 
+**App IDs:** each build uses **1 App ID** (free Apple IDs get 10 per week). LiveContainer's app extensions (multitasking windows, home-screen shortcuts, share-to-install) and SideStore's widget are removed at build time because the launcher doesn't use them.
+
 **Jailbroken / TrollStore (iOS 15–25):** install `UnnamedGDPS.tipa` with TrollStore and skip the certificate step. The launcher detects the jailbreak (or TrollStore) and starts games with JIT. The header shows the mode in use, for example "Jailbreak JIT". From iOS 26 on, LiveContainer only supports JIT-less mode, so do the certificate setup there.
 
 ## Known limitations
