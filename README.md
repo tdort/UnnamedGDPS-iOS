@@ -71,6 +71,27 @@ Add an `"ios"` list to each GD version that has an iOS build (newest first). The
 }
 ```
 
+- `announcements` (optional) shows cards at the top of the launcher. Only `message` is required:
+  ```json
+  "announcements": [
+    {
+      "id": "xmas-2026",
+      "title": "Christmas event",
+      "message": "Double stars on all daily levels until the 31st!",
+      "style": "event",
+      "link": "https://discord.gg/yourserver",
+      "linkText": "Join Discord",
+      "dismissible": true,
+      "until": "2026-12-31"
+    },
+    { "message": "Server maintenance tonight 22:00–23:00.", "style": "warning" }
+  ]
+  ```
+  - `style`: `info` (green, default), `event` (purple) or `warning` (yellow).
+  - `link` / `linkText`: an optional button. Leave `link` out and there's no button.
+  - `dismissible`: players can close it with ×, and it stays closed. Set `false` for announcements that must stay.
+  - `until`: optional last day it's shown (`YYYY-MM-DD`).
+  - `id`: optional. A closed announcement stays closed until you change its `id`, or its text if it has no `id`.
 - `iosGeode` (optional, per GD version) adds a **Geode** checkbox above the PLAY button. It's served from your own server:
   ```json
   "iosGeode": {

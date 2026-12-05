@@ -18,6 +18,7 @@ struct GDPSLauncherView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     banners
+                    ForEach(model.announcements) { announcementCard($0) }
                     versionPicker
                     hero
                     buildRow
@@ -138,6 +139,65 @@ struct GDPSLauncherView: View {
         .background(bg)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(color.opacity(0.8)))
+    }
+
+    // MARK: Announcements
+
+    private func announcementCard(_ a: GDPSAnnouncement) -> some View {
+        let (icon, color): (String, Color) = {
+            switch a.style?.lowercased() {
+            case "warning": return ("exclamationmark.triangle.fill", GDPSTheme.warn)
+            case "event": return ("sparkles", Color(hex: 0xB78CFF))
+            default: return ("megaphone.fill", GDPSTheme.accent)
+            }
+        }()
+        return HStack(alignment: .top, spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundColor(color)
+                .frame(width: 22)
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: 6) {
+                if let title = a.title, !title.isEmpty {
+                    Text(title).font(.system(size: 14, weight: .bold))
+                }
+                Text(a.message)
+                    .font(.system(size: 13))
+                    .foregroundColor(GDPSTheme.soft)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let url = a.linkURL {
+                    Button { openURL(url) } label: {
+                        HStack(spacing: 5) {
+                            Text(a.linkText?.isEmpty == false ? a.linkText! : "Open")
+                            Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .bold))
+                        }
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(GDPSTheme.accentText)
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(color)
+                        .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 2)
+                }
+            }
+            Spacer(minLength: 0)
+            if a.dismissible != false {
+                Button { withAnimation { model.dismiss(a) } } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(GDPSTheme.muted)
+                        .frame(width: 26, height: 26)
+                        .background(GDPSTheme.card)
+                        .clipShape(Circle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(14)
+        .background(GDPSTheme.panel)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(color.opacity(0.45)))
     }
 
     // MARK: Version picker (the sidebar on Windows)

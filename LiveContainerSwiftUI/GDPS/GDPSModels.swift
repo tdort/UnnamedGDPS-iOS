@@ -4,23 +4,80 @@
 //
 
 import Foundation
+import CryptoKit
 
 struct GDPSManifest: Decodable {
     var news: String?
     var iosLauncher: GDPSLauncherRelease?
+    var announcements: [GDPSAnnouncement] = []
     var games: [GDPSGame] = []
 
-    enum CodingKeys: String, CodingKey { case news, iosLauncher, games }
+    enum CodingKeys: String, CodingKey { case news, iosLauncher, announcements, games }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         news = try c.decodeIfPresent(String.self, forKey: .news)
         iosLauncher = try c.decodeIfPresent(GDPSLauncherRelease.self, forKey: .iosLauncher)
+        // A broken announcement shouldn't break the whole manifest.
+        announcements = ((try? c.decodeIfPresent([Failable<GDPSAnnouncement>].self, forKey: .announcements)) ?? [])
+            .compactMap(\.value)
         games = try c.decodeIfPresent([GDPSGame].self, forKey: .games) ?? []
     }
 
     /// Only GD versions that have at least one iOS build are shown on iOS.
     var iosGames: [GDPSGame] { games.filter { !($0.ios ?? []).isEmpty } }
+}
+
+/// One entry of "announcements". Only "message" is required:
+///   {
+///     "id": "event-dec",                  // optional; used to remember dismissals
+///     "title": "Christmas event",         // optional
+///     "message": "Double stars all week!",
+///     "style": "event",                   // optional: "info" (default), "event", "warning"
+///     "link": "https://discord.gg/...",   // optional: shows a button
+///     "linkText": "Join Discord",         // optional, default "Open"
+///     "dismissible": true,                // optional, default true
+///     "until": "2026-12-31"               // optional: hidden after this date
+///   }
+struct GDPSAnnouncement: Decodable, Identifiable, Hashable {
+    var rawId: String?
+    var title: String?
+    var message: String
+    var style: String?
+    var link: String?
+    var linkText: String?
+    var dismissible: Bool?
+    var until: String?
+
+    enum CodingKeys: String, CodingKey {
+        case rawId = "id", title, message, style, link, linkText, dismissible, until
+    }
+
+    /// Stable id: the given one, or one derived from the text (so editing the text shows it again).
+    var id: String {
+        if let rawId, !rawId.isEmpty { return rawId }
+        // Stable across launches (Swift's hashValue isn't).
+        let digest = SHA256.hash(data: Data("\(title ?? "")|\(message)".utf8))
+        return digest.prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
+    var linkURL: URL? { link.flatMap { $0.isEmpty ? nil : URL(string: $0) } }
+
+    var isExpired: Bool {
+        guard let until, !until.isEmpty else { return false }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        guard let end = f.date(from: String(until.prefix(10))) else { return false }
+        // Visible through the whole "until" day.
+        return Date() >= end.addingTimeInterval(24 * 60 * 60)
+    }
+}
+
+/// Decodes an element, or nil if it's malformed.
+struct Failable<T: Decodable>: Decodable {
+    let value: T?
+    init(from decoder: Decoder) throws { value = try? T(from: decoder) }
 }
 
 /// "iosLauncher": tells players a newer version of this app exists, and how to get it.
@@ -125,6 +182,13 @@ enum GDPSStore {
     }
 
     /// Cached copy of the last manifest, so the launcher works offline.
+    private static let dismissedKey = "GDPSDismissedAnnouncements"
+
+    static var dismissedAnnouncements: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: dismissedKey) ?? []) }
+        set { UserDefaults.standard.set(Array(newValue), forKey: dismissedKey) }
+    }
+
     static var cachedManifestURL: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("gdps-manifest.json")
     }

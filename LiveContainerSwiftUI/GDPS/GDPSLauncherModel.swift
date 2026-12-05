@@ -26,6 +26,16 @@ final class GDPSLauncherModel: ObservableObject {
     @Published var selectedBuildVersion: String?
     @Published var installed: [String: GDPSInstalled] = GDPSStore.loadInstalled()
     @Published var geodeEnabled: [String: Bool] = GDPSStore.geodeEnabled
+    @Published var dismissedAnnouncements: Set<String> = GDPSStore.dismissedAnnouncements
+
+    var announcements: [GDPSAnnouncement] {
+        (manifest?.announcements ?? []).filter { !$0.isExpired && !dismissedAnnouncements.contains($0.id) }
+    }
+
+    func dismiss(_ announcement: GDPSAnnouncement) {
+        dismissedAnnouncements.insert(announcement.id)
+        GDPSStore.dismissedAnnouncements = dismissedAnnouncements
+    }
 
     // Progress
     @Published var busy = false
