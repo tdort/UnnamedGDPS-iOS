@@ -47,9 +47,18 @@ jobs:
 
       - name: Archive
         run: |
+          set +e
           xcodebuild archive -archivePath "$archive_path" -scheme "$scheme" \
             -project LiveContainer.xcodeproj -sdk iphoneos -arch arm64 -configuration Release \
-            | xcpretty && exit ${PIPESTATUS[0]}
+            > xcodebuild.log 2>&1
+          status=$?
+          xcpretty < xcodebuild.log
+          if [ $status -ne 0 ]; then
+            echo "===== compiler errors ====="
+            grep -E "error:|fatal error|Undefined symbol|ld: " xcodebuild.log | sort -u | head -80
+            grep -E "error:" xcodebuild.log | sort -u | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+          fi
+          exit $status
 
       - name: Create IPA
         run: sh .github/build_github.sh

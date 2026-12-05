@@ -23,7 +23,14 @@
 #import <mach-o/dyld.h>
 #import <mach-o/loader.h>
 #import <mach-o/nlist.h>
+#include <sys/stat.h>
+#include <cstdint>
+#include <cstddef>
+#include <functional>
+#include <memory>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <vector>
 
 #include "TulipHook/TulipHook.hpp"
