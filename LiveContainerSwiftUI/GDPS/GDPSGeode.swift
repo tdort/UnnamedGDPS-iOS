@@ -46,6 +46,8 @@ enum GDPSGeode {
 
     /// With JIT (jailbreak/TrollStore), Geode hooks GD at runtime.
     static var hasJIT: Bool {
+        // iOS 26+ JIT (TXM) needs extra debugger scripts for Geode's hooks; there Geode keeps
+        // using the JIT-less pre-patching even when StikDebug is used.
         GDPSInstaller.jitAllowedOnThisIOS &&
             (GDPSInstaller.hasJailbreakJIT || GDPSInstaller.isTrollStore || GDPSInstaller.usesStikDebug)
     }

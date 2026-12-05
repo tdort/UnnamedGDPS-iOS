@@ -97,8 +97,13 @@ struct LCTabView: View {
                 break
             }
             if url.scheme?.lowercased() == "sidestore" {
-                sharedModel.selectedTab = .apps
-                break
+                // Unnamed GDPS: LiveContainer's app list used to forward these to the built-in
+                // SideStore (e.g. sidestore://install?url=... from the launcher updater).
+                if UserDefaults.sideStoreExist() {
+                    UserDefaults.standard.setValue(url.absoluteString, forKey: "launchAppUrlScheme")
+                    LCUtils.openSideStore(delegate: GDPSAppModelDelegate.shared)
+                }
+                return
             }
             
             guard let host = url.host?.lowercased() else {

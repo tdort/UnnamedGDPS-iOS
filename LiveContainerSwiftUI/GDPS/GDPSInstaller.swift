@@ -81,11 +81,13 @@ enum GDPSInstaller {
         return JITEnablerType(rawValue: d.integer(forKey: "LCJITEnablerType"))
     }
 
-    /// StikDebug is picked as the JIT method and can be used here: PLAY hands over to StikDebug,
-    /// which restarts the launcher with JIT, and no certificate is needed. Below iOS 26 only —
-    /// from iOS 26 on LiveContainer always requires the certificate (JIT-less mode).
+    static var stikDebugSelected: Bool { selectedJITEnabler == .StikJIT }
+
+    /// PLAY hands over to StikDebug, which restarts the launcher with JIT attached.
+    /// Below iOS 26 that works without a certificate. From iOS 26 on LiveContainer always needs
+    /// the certificate too, so there StikDebug is used only once the certificate is imported.
     static var usesStikDebug: Bool {
-        jitAllowedOnThisIOS && !hasJailbreakJIT && !isTrollStore && selectedJITEnabler == .StikJIT
+        stikDebugSelected && !hasJailbreakJIT && !isTrollStore && (jitAllowedOnThisIOS || isSigningSetUp)
     }
 
     /// Which way games will be started.
@@ -93,8 +95,8 @@ enum GDPSInstaller {
         if jitAllowedOnThisIOS {
             if hasJailbreakJIT { return isSigningSetUp ? "JIT-less + Jailbreak JIT" : "Jailbreak JIT" }
             if isTrollStore && !isSigningSetUp { return "TrollStore JIT" }
-            if usesStikDebug { return "StikDebug JIT" }
         }
+        if usesStikDebug { return isSigningSetUp ? "JIT-less + StikDebug JIT" : "StikDebug JIT" }
         return isSigningSetUp ? "JIT-less" : nil
     }
 
@@ -209,6 +211,9 @@ enum GDPSInstaller {
             throw GDPSError("This version isn't installed.")
         }
         guard canLaunch else {
+            if stikDebugSelected && !jitAllowedOnThisIOS {
+                throw GDPSError("On iOS 26 and newer, LiveContainer needs the signing certificate even with StikDebug. Import the certificate (gear icon); PLAY will then use StikDebug for JIT.")
+            }
             throw GDPSError("One-time setup needed: open Settings (gear icon) and import the signing certificate. Below iOS 26 you can instead pick StikDebug as the JIT method there.")
         }
         model.delegate = GDPSAppModelDelegate.shared

@@ -74,6 +74,19 @@ struct GDPSLauncherView: View {
                     .font(.system(size: 11)).foregroundColor(GDPSTheme.muted).lineLimit(1)
             }
             Spacer()
+            if UserDefaults.sideStoreExist() {
+                // Built-in SideStore (UnnamedGDPS+SideStore build): refresh apps, account, certificate.
+                Button { LCUtils.openSideStore(delegate: GDPSAppModelDelegate.shared) } label: {
+                    IconImageView(icon: BuiltInSideStoreAppInfo.shared.iconIsDarkIcon(false))
+                        .frame(width: 26, height: 26)
+                        .frame(width: 38, height: 38)
+                        .background(GDPSTheme.card)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(GDPSTheme.border))
+                }
+                .buttonStyle(.plain)
+                .disabled(model.busy)
+            }
             iconButton("arrow.clockwise") { Task { await model.load() } }
                 .disabled(model.busy || model.isLoading)
             iconButton("gearshape.fill") { router.showSettings = true }
