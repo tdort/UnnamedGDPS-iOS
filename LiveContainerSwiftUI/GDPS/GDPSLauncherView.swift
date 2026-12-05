@@ -308,10 +308,48 @@ struct GDPSLauncherView: View {
         }
     }
 
+    // MARK: Geode checkbox
+
+    private var geodeToggle: some View {
+        let unavailable = model.geodeUnavailableReason != nil
+        let on = model.geodeOn && !unavailable
+        return Button {
+            model.setGeode(!model.geodeOn)
+        } label: {
+            HStack(spacing: 10) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(on ? GDPSTheme.accent : GDPSTheme.card)
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .stroke(on ? GDPSTheme.accent : GDPSTheme.border, lineWidth: 1)
+                    if on {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 11, weight: .heavy))
+                            .foregroundColor(GDPSTheme.accentText)
+                    }
+                }
+                .frame(width: 20, height: 20)
+                Text("Geode").font(.system(size: 14, weight: .semibold))
+                Text(model.geodeStatusText)
+                    .font(.system(size: 11))
+                    .foregroundColor(unavailable ? GDPSTheme.warn : GDPSTheme.muted)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(model.busy || unavailable)
+        .opacity(unavailable ? 0.7 : 1)
+    }
+
     // MARK: Bottom bar
 
     private var bottomBar: some View {
         VStack(spacing: 10) {
+            if model.geodeRelease != nil {
+                geodeToggle
+            }
             if model.busy {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {

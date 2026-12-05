@@ -25,6 +25,7 @@ final class GDPSLauncherModel: ObservableObject {
     @Published var selectedGameId: String?
     @Published var selectedBuildVersion: String?
     @Published var installed: [String: GDPSInstalled] = GDPSStore.loadInstalled()
+    @Published var geodeEnabled: [String: Bool] = GDPSStore.geodeEnabled
 
     // Progress
     @Published var busy = false
@@ -112,6 +113,79 @@ final class GDPSLauncherModel: ObservableObject {
         }
         installed = GDPSStore.loadInstalled()
         select(gameId: selectedGameId ?? GDPSStore.lastGame)
+        autoUpdateGeode()
+    }
+
+    // MARK: Geode
+
+    var geodeRelease: GDPSGeodeRelease? { selectedGame?.iosGeode }
+
+    var geodeOn: Bool { selectedGame.map { geodeEnabled[$0.id] ?? false } ?? false }
+
+    /// nil = the checkbox can be used.
+    var geodeUnavailableReason: String? {
+        guard let game = selectedGame else { return "" }
+        return GDPSGeode.unavailableReason(game, installed: installed[game.id])
+    }
+
+    var geodeStatusText: String {
+        guard let game = selectedGame, let release = game.iosGeode else { return "" }
+        if let reason = geodeUnavailableReason { return reason }
+        if !geodeOn { return "Off · \(release.version) available" }
+        if let v = GDPSGeode.installedVersion(game) {
+            return v == release.version ? "On · \(v)" : "On · updating to \(release.version)"
+        }
+        return "On · downloads \(release.version) before playing"
+    }
+
+    func setGeode(_ on: Bool) {
+        guard let game = selectedGame else { return }
+        geodeEnabled[game.id] = on
+        GDPSStore.geodeEnabled = geodeEnabled
+        if on, geodeUnavailableReason == nil, let release = game.iosGeode, GDPSGeode.needsDownload(game) {
+            runGeodeDownload(release, for: game, then: nil)
+        } else if let inst = installed[game.id] {
+            GDPSGeode.apply(enabled: on && geodeUnavailableReason == nil, game: game, installed: inst)
+        }
+    }
+
+    /// On startup: any GD version with Geode ticked gets the server's newest loader.
+    private func autoUpdateGeode() {
+        guard !busy, !isOffline else { return }
+        for game in games where geodeEnabled[game.id] == true {
+            guard let release = game.iosGeode, GDPSGeode.needsDownload(game),
+                  GDPSGeode.unavailableReason(game, installed: installed[game.id]) == nil else { continue }
+            runGeodeDownload(release, for: game, then: nil)
+            return // one at a time; the next one is picked up on the next start
+        }
+    }
+
+    private func runGeodeDownload(_ release: GDPSGeodeRelease, for game: GDPSGame, then: (@MainActor () -> Void)?) {
+        guard !busy else { return }
+        busy = true
+        progressTitle = "Downloading Geode \(release.version)…"
+        progressDetail = ""
+        progressFraction = nil
+        task = Task {
+            do {
+                try await GDPSGeode.download(release, for: game) { [weak self] stage in
+                    Task { @MainActor in self?.show(stage) }
+                }
+                if let inst = installed[game.id] {
+                    GDPSGeode.apply(enabled: geodeEnabled[game.id] == true, game: game, installed: inst)
+                }
+                busy = false
+                task = nil
+                then?()
+                return
+            } catch is CancellationError {
+            } catch let error as URLError where error.code == .cancelled {
+            } catch {
+                alertMessage = "Geode: " + error.localizedDescription
+            }
+            busy = false
+            task = nil
+        }
     }
 
     func select(gameId: String?) {
@@ -133,9 +207,18 @@ final class GDPSLauncherModel: ObservableObject {
         switch action {
         case .play:
             guard let inst = installed[game.id] else { return }
-            Task {
-                do { try await GDPSInstaller.launch(folder: inst.folder) }
-                catch { alertMessage = error.localizedDescription }
+            let wantGeode = geodeOn && geodeUnavailableReason == nil
+            let start: @MainActor () -> Void = { [weak self] in
+                GDPSGeode.apply(enabled: wantGeode, game: game, installed: inst)
+                Task {
+                    do { try await GDPSInstaller.launch(folder: inst.folder) }
+                    catch { self?.alertMessage = error.localizedDescription }
+                }
+            }
+            if wantGeode, let release = game.iosGeode, GDPSGeode.needsDownload(game), !isOffline {
+                runGeodeDownload(release, for: game, then: start)
+            } else {
+                start()
             }
         case .install, .update, .switchTo:
             startInstall(game: game, build: build)
@@ -161,6 +244,10 @@ final class GDPSLauncherModel: ObservableObject {
                                                    folder: GDPSInstaller.folderName(for: game),
                                                    pinned: pinned)
                 GDPSStore.saveInstalled(installed)
+                if let inst = installed[game.id] {
+                    GDPSGeode.apply(enabled: geodeEnabled[game.id] == true && GDPSGeode.unavailableReason(game, installed: inst) == nil,
+                                    game: game, installed: inst)
+                }
             } catch is CancellationError {
             } catch let error as URLError where error.code == .cancelled {
             } catch {
@@ -201,6 +288,7 @@ final class GDPSLauncherModel: ObservableObject {
         guard let game = selectedGame, let inst = installed[game.id] else { return }
         do {
             try GDPSInstaller.uninstall(folder: inst.folder)
+            GDPSGeode.remove(game)
             installed[game.id] = nil
             GDPSStore.saveInstalled(installed)
             select(gameId: game.id)

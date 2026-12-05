@@ -67,6 +67,16 @@ Add an `"ios"` list to each GD version that has an iOS build (newest first). The
 }
 ```
 
+- `iosGeode` (optional, per GD version) adds a **Geode** checkbox above the PLAY button. It's served from your own server:
+  ```json
+  "iosGeode": {
+    "version": "v4.10.0",
+    "gd": "2.2091",
+    "url": "https://unnamedgdps.cc.cd/launcher/files/geode-ios.zip",
+    "sha256": "HASH OF THAT FILE"
+  }
+  ```
+  `url` can be `Geode.ios.dylib` itself, or a zip containing it (like Geode's own `geode-vX-ios.zip`). `gd` is the GD version the loader was built for; if the installed game doesn't match, the checkbox is disabled. Raise `version` to push an update: players with Geode ticked get it automatically the next time they open the launcher or press PLAY.
 - `iosLauncher` shows an "update available" banner when its `version` is higher than the app's version. iOS apps can't replace themselves, so `url` should point to where players get the new `.ipa` (the GitHub release page, for example).
 - Each `ios[].url` must be an **.ipa** of your GD client that's already pointed at your server.
 - Get the hash with `tools\hash.ps1` from the Windows launcher project, same as for the zips.
@@ -86,7 +96,7 @@ With a free Apple ID the app must be refreshed every 7 days. The +SideStore buil
 - It has its own bundle ID (`com.unnamedgdps.ioslauncher`), so it installs **next to** the real LiveContainer instead of replacing it. It still uses LiveContainer's `livecontainer://` link scheme, which the engine needs internally. If a player has both apps installed, `livecontainer://` links from other apps may open either one.
 - Supported launch modes: JIT-less (certificate), Jailbreak JIT and TrollStore JIT, all detected automatically. External JIT enablers (StikDebug, SideJITServer…) aren't wired into this screen.
 - Game `.ipa` files must be **decrypted**. LiveContainer can't run encrypted App Store builds.
-- Geode isn't included yet.
+- **Geode works with JIT only** (jailbreak or TrollStore, below iOS 26). It's loaded the same way as in Geode's official iOS launcher: `Geode.ios.dylib` goes into a tweaks folder that LiveContainer loads into the game. The official launcher's JIT-less mode also pre-patches the GD binary so Geode can hook without JIT; that patcher isn't ported yet, so on JIT-less phones the checkbox is disabled.
 
 ## Updating the LiveContainer engine
 

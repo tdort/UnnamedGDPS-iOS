@@ -40,6 +40,8 @@ struct GDPSGame: Decodable, Identifiable, Hashable {
     var color: String?
     /// iOS builds of your client for this GD version, newest first. Each "url" points to an .ipa.
     var ios: [GDPSBuild]?
+    /// Optional Geode loader for this GD version, served from your own server.
+    var iosGeode: GDPSGeodeRelease?
 
     var builds: [GDPSBuild] { ios ?? [] }
     var latest: GDPSBuild? { builds.first }
@@ -58,6 +60,18 @@ struct GDPSBuild: Decodable, Hashable, Identifiable {
     var label: String { date.map { "\(version)  ·  \($0)" } ?? version }
 }
 
+/// "iosGeode": the Geode loader for one GD version.
+/// "url" may point to Geode.ios.dylib itself, or to a .zip that contains it
+/// (e.g. Geode's own geode-vX.Y.Z-ios.zip).
+struct GDPSGeodeRelease: Decodable, Hashable {
+    var version: String
+    var url: String
+    var sha256: String?
+    /// GD version this loader is built for, e.g. "2.2091". If set and the installed
+    /// game is a different version, the Geode checkbox is disabled.
+    var gd: String?
+}
+
 /// One installed GD version. Saved in UserDefaults.
 struct GDPSInstalled: Codable, Hashable {
     var version: String
@@ -70,6 +84,20 @@ struct GDPSInstalled: Codable, Hashable {
 enum GDPSStore {
     private static let installedKey = "GDPSInstalled"
     private static let lastGameKey = "GDPSLastGame"
+    private static let geodeEnabledKey = "GDPSGeodeEnabled"
+    private static let geodeVersionKey = "GDPSGeodeVersion"
+
+    /// Per GD version: did the player tick "Geode"?
+    static var geodeEnabled: [String: Bool] {
+        get { UserDefaults.standard.dictionary(forKey: geodeEnabledKey) as? [String: Bool] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: geodeEnabledKey) }
+    }
+
+    /// Per GD version: which Geode loader version is installed.
+    static var geodeVersions: [String: String] {
+        get { UserDefaults.standard.dictionary(forKey: geodeVersionKey) as? [String: String] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: geodeVersionKey) }
+    }
 
     static func loadInstalled() -> [String: GDPSInstalled] {
         guard let data = UserDefaults.standard.data(forKey: installedKey),
