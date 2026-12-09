@@ -238,6 +238,8 @@ final class GDPSLauncherModel: ObservableObject {
                 self.progressFraction = nil
                 Task {
                     do {
+                        // Our Geode mod goes in (and on) before Geode's mods are looked at.
+                        if wantGeode { await GDPSGeode.installMod(game: game, installed: inst) }
                         // Patch GD for JIT-less Geode, or put the original executable back.
                         try await GDPSGeodeJITLess.prepare(game: game, installed: inst, geodeOn: wantGeode) { [weak self] text in
                             self?.progressTitle = text

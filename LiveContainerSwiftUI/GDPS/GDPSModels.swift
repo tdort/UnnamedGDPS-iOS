@@ -134,6 +134,14 @@ struct GDPSGeodeRelease: Decodable, Hashable {
     /// GD version this loader is built for, e.g. "2.2091". If set and the installed
     /// game is a different version, the Geode checkbox is disabled.
     var gd: String?
+    /// Our own Geode mod (the server's additions): always installed and turned on with Geode.
+    var mod: GDPSGeodeMod?
+}
+
+struct GDPSGeodeMod: Decodable, Hashable {
+    var version: String
+    var url: String
+    var sha256: String?
 }
 
 /// One installed GD version. Saved in UserDefaults.
@@ -161,6 +169,12 @@ enum GDPSStore {
     static var geodeVersions: [String: String] {
         get { UserDefaults.standard.dictionary(forKey: geodeVersionKey) as? [String: String] ?? [:] }
         set { UserDefaults.standard.set(newValue, forKey: geodeVersionKey) }
+    }
+
+    /// Which version of our Geode mod is downloaded, per game.
+    static var geodeModVersions: [String: String] {
+        get { UserDefaults.standard.dictionary(forKey: "GDPSGeodeModVersions") as? [String: String] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: "GDPSGeodeModVersions") }
     }
 
     static func loadInstalled() -> [String: GDPSInstalled] {

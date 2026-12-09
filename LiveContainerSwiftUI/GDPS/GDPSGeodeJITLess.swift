@@ -164,7 +164,7 @@ enum GDPSGeodeJITLess {
     }
 
     @MainActor
-    private static func containerDocuments(_ installed: GDPSInstalled) -> URL? {
+    static func containerDocuments(_ installed: GDPSInstalled) -> URL? {
         guard let model = GDPSInstaller.appModel(folder: installed.folder),
               let container = model.uiSelectedContainer ?? model.uiContainers.first else { return nil }
         return container.containerURL.appendingPathComponent("Documents")
